@@ -1,0 +1,2 @@
+# Manuel développeur — version initiale
+Créer une Question avec Question.Create(texte), consulter Id, Text et Answer, puis appeler WithAnswer pour obtenir un nouvel objet immuable. Rejette les entrées vides et trop longues et une seconde réponse. Les clés permettent de détecter les doublons en Unicode. La persistance, la transaction et l'identité utilisateur doivent être implémentées par les adaptateurs du service. Les anciens formats ne sont pas inclus dans ce socle.
