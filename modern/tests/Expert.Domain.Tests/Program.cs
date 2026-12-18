@@ -25,7 +25,20 @@ var restored = Question.Restore(approved.Id, approved.Text, approved.Candidate, 
 Check(restored == approved, "Restore verified provenance");
 Throws<ArgumentException>(() => Question.Restore(q.Id, q.Text, null, null, DateTimeOffset.UtcNow));
 Throws<ArgumentException>(() => Question.Restore(q.Id, q.Text, "unverified", null, null));
-Console.WriteLine("19 checks passed.");
+var date = DateTimeOffset.UtcNow;
+HistoryModel Model(string id, decimal price, bool local = false, bool qualified = true, string language = "fr") =>
+    new(id, true, local, qualified, [language], 4096, 64, price, price, 0m, date.AddDays(1));
+var cheapest = Model("cheapest", 1m);
+var expensive = Model("expensive", 2m);
+var unqualified = Model("unqualified", 0m, qualified: false);
+var foreign = Model("foreign", 0m, language: "en");
+var local = Model("local", 0m, local: true);
+var expired = Model("expired", 0m) with { PriceValidUntil = date.AddDays(-1) };
+Check(AiRoutingPolicy.Eligible([expensive, unqualified, cheapest, foreign, expired], "fr", 100, date, true).Select(x=>x.Id).SequenceEqual(["cheapest","expensive"]), "Cost-ranked and qualified");
+Check(AiRoutingPolicy.Eligible([cheapest, local], "fr", 100, date, false).Single().Id == "local", "Remote opt-in");
+Check(AiRoutingPolicy.Eligible([local], "fr", 5000, date, false).Count == 0, "Context capacity");
+Check(local.MaximumChargeEur == 0m && cheapest.MaximumChargeEur > 0m, "Conservative cost");
+Console.WriteLine("23 checks passed.");
 
 static void Check(bool condition, string name) { if (!condition) throw new Exception(name); }
 static void Throws<T>(Action action) where T : Exception
