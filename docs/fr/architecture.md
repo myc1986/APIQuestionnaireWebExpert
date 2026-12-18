@@ -1,21 +1,10 @@
-# Architecture — bibliothèque de domaine
-Port de stockage IQuestionRepository; Question immuable, transition d'état et clé canonique. Aucune dépendance I/O. Les adaptateurs appartiennent au serveur.
-
+# Domaine — réponse humaine et historique vérifié
 ```mermaid
-classDiagram
-class Question {
-+Guid Id
-+string Text
-+string Answer
-+Create(text)
-+WithAnswer(answer)
-}
-class IQuestionRepository {
-+TryAdd(question)
-+Find(id)
-+List(offset,limit)
-+TryAnswer(id,answer)
-}
-IQuestionRepository ..> Question
+stateDiagram-v2
+ [*] --> PendingHuman: question inconnue
+ PendingHuman --> PendingVerification: réponse humaine
+ PendingVerification --> Verified: revue humaine de la révision
+ PendingVerification --> PendingHuman: rejet
+ Verified --> Verified: réutilisation exacte
 ```
-Les invariants sont provisoires. ADR à valider sur cardinalité et migration. Pas de service externe directement.
+Le domaine ne dépend ni de base de données ni d'IA. HistoryAnswerService expose uniquement VerifiedAnswer et la date de vérification; Candidate reste réservé aux réviseurs. Une révision unique empêche une validation obsolète. La recherche exacte normalisée ne suppose jamais que des paraphrases sont équivalentes. Le système s'abstient lorsque la réponse manque; la future recherche sémantique doit pointer uniquement vers des sources vérifiées et ne doit pas produire de texte sans preuve.

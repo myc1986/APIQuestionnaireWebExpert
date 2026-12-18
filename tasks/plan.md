@@ -16,3 +16,6 @@ PDCA : reproduction minimale -> test qui échoue -> correctif -> test vert et an
 
 ## Décisions provisoires
 Le premier squelette moderne accepte une réponse par question, texte Unicode normalisé, identifiant opaque GUID. À valider contre les données historiques avant migration. Les solutions historiques sont conservées et ne sont pas construites par la nouvelle CI. Aucun stockage de production ici.
+
+## Actualisation métier validée par le propriétaire
+Réponse humaine si aucune réponse vérifiée ne correspond dans l'historique du système; réutilisation uniquement du texte vérifié. Une proposition humaine n'est pas encore une réponse publique. États PendingHuman, PendingVerification, Verified; rejet revient à PendingHuman, révision empêche une validation obsolète. La recherche initiale est exacte sur clé canonique: aucun texte généré ni extrapolation. Un moteur IA sémantique devra proposer des correspondances à partir d'une source autorisée et vérifiée; sinon abstention et file humaine. Persistance partagée et migration avec validation explicite des anciens avis à réaliser. Authentification et séparation effective des rôles non démontrées en prototype.
