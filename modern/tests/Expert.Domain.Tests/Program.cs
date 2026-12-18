@@ -45,7 +45,31 @@ var expensiveLocal = Model("local-qualified", 2m, local: true);
 Check(AiRoutingPolicy.Eligible([cheapest, expensiveLocal], "fr", 100, date, true).First().Id == "local-qualified", "Local-first qualified");
 var efficientLocal = Model("fast-local", 0m, local: true) with { Benchmark = new ModelBenchmark(0.99m, 1m, 100, 100, 10, date.AddDays(1)) };
 Check(AiRoutingPolicy.Eligible([local, efficientLocal], "fr", 100, date, true).First().Id == "fast-local", "Latency and token ranking");
-Console.WriteLine("26 checks passed.");
+// Authorization acceptance: verified issuer/subject, scope and explicit assignments.
+var ownerIdentity = new AccessIdentity("https://id.example.test", "owner");
+var otherIdentity = new AccessIdentity("https://id.example.test", "other");
+var expertIdentity = new AccessIdentity("https://id.example.test", "expert");
+var reviewerIdentity = new AccessIdentity("https://id.example.test", "reviewer");
+var ownerActor = new AccessActor(ownerIdentity, "scope-a", AccessRole.Requester);
+var expertActor = new AccessActor(expertIdentity, "scope-a", AccessRole.Expert);
+var reviewerActor = new AccessActor(reviewerIdentity, "scope-a", AccessRole.Reviewer);
+var resource = new RequestAccess(Guid.NewGuid(), "scope-a", ownerIdentity, expertIdentity, reviewerIdentity, expertIdentity);
+Check(!ResourceAccessPolicy.Allows(null, resource, RequestOperation.Read), "Unauthenticated denied");
+Check(ResourceAccessPolicy.Allows(ownerActor, resource, RequestOperation.Read), "Owner reads own request");
+Check(!ResourceAccessPolicy.Allows(ownerActor with { Identity = otherIdentity }, resource, RequestOperation.Read), "Other requester denied");
+Check(!ResourceAccessPolicy.Allows(ownerActor with { Scope = "scope-b" }, resource, RequestOperation.Read), "Cross scope denied");
+Check(!ResourceAccessPolicy.Allows(ownerActor with { Identity = new AccessIdentity("https://other.example.test", "owner") }, resource, RequestOperation.Read), "Issuer collision denied");
+Check(ResourceAccessPolicy.Allows(ownerActor, resource, RequestOperation.RequestHumanReview), "Owner can request human review");
+Check(!ResourceAccessPolicy.Allows(ownerActor, resource, RequestOperation.SubmitAnswer), "Requester cannot submit an expert answer");
+Check(ResourceAccessPolicy.Allows(expertActor, resource, RequestOperation.SubmitAnswer), "Assigned expert can answer");
+Check(!ResourceAccessPolicy.Allows(expertActor, resource with { AssignedExpert = otherIdentity }, RequestOperation.SubmitAnswer), "Unassigned expert denied");
+Check(ResourceAccessPolicy.Allows(reviewerActor, resource, RequestOperation.VerifyAnswer), "Independent assigned reviewer can verify");
+Check(!ResourceAccessPolicy.Allows(reviewerActor, resource with { AnswerAuthor = reviewerIdentity }, RequestOperation.VerifyAnswer), "Self verification denied");
+Check(!ResourceAccessPolicy.Allows(reviewerActor, resource with { AnswerAuthor = null }, RequestOperation.VerifyAnswer), "Missing provenance denied");
+Check(!ResourceAccessPolicy.Allows(ownerActor with { Role = AccessRole.Administrator }, resource, RequestOperation.Read), "Administrator has no implicit read access");
+Check(!ResourceAccessPolicy.Allows(ownerActor, resource, (RequestOperation)999), "Unknown operation denied");
+Check(!ResourceAccessPolicy.Allows(ownerActor, resource with { Id = Guid.Empty }, RequestOperation.Read), "Invalid resource denied");
+Console.WriteLine("41 checks passed.");
 
 static void Check(bool condition, string name) { if (!condition) throw new Exception(name); }
 static void Throws<T>(Action action) where T : Exception
