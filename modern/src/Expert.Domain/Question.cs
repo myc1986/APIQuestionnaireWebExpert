@@ -28,6 +28,17 @@ public sealed record Question
 
     public static Question Create(string text) => new(Guid.NewGuid(), Clean(text, 2000), null, null, null);
 
+    // Persistence adapters may rehydrate records; never derive approval from imported free text.
+    public static Question Restore(Guid id, string text, string? candidate, Guid? revision, DateTimeOffset? verifiedAt)
+    {
+        if (id == Guid.Empty || (candidate is null) != (revision is null) ||
+            revision == Guid.Empty || (candidate is null && verifiedAt is not null) ||
+            (verifiedAt is not null && verifiedAt.Value == default))
+            throw new ArgumentException("invalid_persisted_question");
+        return new Question(id, Clean(text, 2000), candidate is null ? null : Clean(candidate, 8000),
+            revision, verifiedAt?.ToUniversalTime());
+    }
+
     public Question WithHumanAnswer(string answer)
     {
         if (State != QuestionState.PendingHuman) throw new InvalidOperationException("question_not_pending_human");

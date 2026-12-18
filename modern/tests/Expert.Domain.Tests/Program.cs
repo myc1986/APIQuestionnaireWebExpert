@@ -21,7 +21,11 @@ Throws<ArgumentException>(() => Question.Create(new string('a', 2001)));
 Throws<ArgumentNullException>(() => Question.Create(null!));
 Throws<ArgumentException>(() => q.WithHumanAnswer(" "));
 Throws<ArgumentException>(() => q.WithHumanAnswer(new string('a', 8001)));
-Console.WriteLine("16 checks passed.");
+var restored = Question.Restore(approved.Id, approved.Text, approved.Candidate, approved.AnswerRevision, approved.VerifiedAt);
+Check(restored == approved, "Restore verified provenance");
+Throws<ArgumentException>(() => Question.Restore(q.Id, q.Text, null, null, DateTimeOffset.UtcNow));
+Throws<ArgumentException>(() => Question.Restore(q.Id, q.Text, "unverified", null, null));
+Console.WriteLine("19 checks passed.");
 
 static void Check(bool condition, string name) { if (!condition) throw new Exception(name); }
 static void Throws<T>(Action action) where T : Exception
