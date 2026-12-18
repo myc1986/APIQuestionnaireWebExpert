@@ -81,4 +81,5 @@ public interface IHumanFallbackQueue
     HumanFallbackRequest? Find(Guid requestId);
     IReadOnlyList<HumanFallbackRequest> Pending(int limit);
     bool TryResolve(Guid requestId, Guid verifiedRevision, DateTimeOffset now);
+    bool TryResolveOriginalQuestion(Guid questionId, Guid verifiedRevision, DateTimeOffset now);
 }
