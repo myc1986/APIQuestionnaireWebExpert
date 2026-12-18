@@ -27,7 +27,7 @@ Throws<ArgumentException>(() => Question.Restore(q.Id, q.Text, null, null, DateT
 Throws<ArgumentException>(() => Question.Restore(q.Id, q.Text, "unverified", null, null));
 var date = DateTimeOffset.UtcNow;
 HistoryModel Model(string id, decimal price, bool local = false, bool qualified = true, string language = "fr") =>
-    new(id, true, local, qualified, [language], 4096, 64, price, price, 0m, date.AddDays(1));
+    new(id, true, local, qualified, [language], 4096, 64, price, price, 0m, date.AddDays(1), new ModelBenchmark(0.99m, 1m, 500, 300, 30, date.AddDays(1)));
 var cheapest = Model("cheapest", 1m);
 var expensive = Model("expensive", 2m);
 var unqualified = Model("unqualified", 0m, qualified: false);
@@ -38,7 +38,14 @@ Check(AiRoutingPolicy.Eligible([expensive, unqualified, cheapest, foreign, expir
 Check(AiRoutingPolicy.Eligible([cheapest, local], "fr", 100, date, false).Single().Id == "local", "Remote opt-in");
 Check(AiRoutingPolicy.Eligible([local], "fr", 5000, date, false).Count == 0, "Context capacity");
 Check(local.MaximumChargeEur == 0m && cheapest.MaximumChargeEur > 0m, "Conservative cost");
-Console.WriteLine("23 checks passed.");
+var slow = Model("slow", 0m, local: true) with { Benchmark = new ModelBenchmark(0.99m, 1m, 20000, 300, 30, date.AddDays(1)) };
+var unsafeModel = Model("unsafe", 0m, local: true) with { Benchmark = new ModelBenchmark(0.80m, 0.90m, 100, 100, 10, date.AddDays(1)) };
+Check(AiRoutingPolicy.Eligible([slow, unsafeModel, cheapest], "fr", 100, date, true).Single().Id == "cheapest", "Quality and latency gates");
+var expensiveLocal = Model("local-qualified", 2m, local: true);
+Check(AiRoutingPolicy.Eligible([cheapest, expensiveLocal], "fr", 100, date, true).First().Id == "local-qualified", "Local-first qualified");
+var efficientLocal = Model("fast-local", 0m, local: true) with { Benchmark = new ModelBenchmark(0.99m, 1m, 100, 100, 10, date.AddDays(1)) };
+Check(AiRoutingPolicy.Eligible([local, efficientLocal], "fr", 100, date, true).First().Id == "fast-local", "Latency and token ranking");
+Console.WriteLine("26 checks passed.");
 
 static void Check(bool condition, string name) { if (!condition) throw new Exception(name); }
 static void Throws<T>(Action action) where T : Exception
